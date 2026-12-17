@@ -1,124 +1,66 @@
-import tkinter as tk
+import os
 import sqlite3
+import tkinter as tk
+from tkinter import messagebox
 
-# create window
+DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "restaurant.db")
+
+conn = sqlite3.connect(DB)
+
+# add a total column the first time (older orders will have none)
+columns = [row[1] for row in conn.execute("PRAGMA table_info(orders)")]
+if "total" not in columns:
+    conn.execute("ALTER TABLE orders ADD COLUMN total INTEGER")
+    conn.commit()
+
+menu = conn.execute("SELECT item_name, price FROM menu").fetchall()
+
 root = tk.Tk()
-
 root.title("Order Panel")
 
-root.geometry("400x500")
+tk.Label(root, text="Enter quantity", font=("Arial", 14)).grid(row=0, column=0, columnspan=2, pady=10)
 
-# connect database
-conn = sqlite3.connect("restaurant.db")
+boxes = []
+for i, (name, price) in enumerate(menu, start=1):
+    tk.Label(root, text=f"{name} (Rs. {price})").grid(row=i, column=0, sticky="w", padx=10)
+    box = tk.Spinbox(root, from_=0, to=20, width=5)
+    box.grid(row=i, column=1, padx=10)
+    boxes.append((name, price, box))
 
-cur = conn.cursor()
-
-# get menu items
-cur.execute("SELECT item_name FROM menu")
-
-items = cur.fetchall()
-
-# store checkbox variables
-vars_list = []
-
-item_list = []
-
-# heading
-heading = tk.Label(
-    root,
-    text="Select Items",
-    font=("Arial", 14)
-)
-
-heading.pack(pady=10)
-
-# create checkboxes
-for item in items:
-
-    var = tk.IntVar()
-
-    cb = tk.Checkbutton(
-        root,
-        text=item[0],
-        variable=var
-    )
-
-    cb.pack(anchor="w")
-
-    vars_list.append(var)
-
-    item_list.append(item[0])
-
-# submit order
 def submit_order():
+    lines, total = [], 0
+    for name, price, box in boxes:
+        qty = box.get().strip()
+        if not qty.isdecimal():
+            messagebox.showerror("Error", f"Enter a valid quantity for {name}.")
+            return
+        qty = int(qty)
+        if qty > 0:
+            lines.append(f"{name} x {qty} = Rs. {price * qty}")
+            total += price * qty
 
-    selected_items = []
+    if not lines:
+        messagebox.showwarning("Order", "No items selected.")
+        return
 
-    for i in range(len(vars_list)):
+    conn.execute("INSERT INTO orders(items, total) VALUES (?, ?)", (", ".join(lines), total))
+    conn.commit()
+    messagebox.showinfo("Bill", "\n".join(lines) + f"\n\nTotal: Rs. {total}")
 
-        if vars_list[i].get() == 1:
+    for _, _, box in boxes:
+        box.delete(0, tk.END)
+        box.insert(0, "0")
 
-            selected_items.append(item_list[i])
-
-    if selected_items:
-
-        order_text = ", ".join(selected_items)
-
-        conn = sqlite3.connect("restaurant.db")
-
-        cur = conn.cursor()
-
-        cur.execute(
-            "INSERT INTO orders(items) VALUES(?)",
-            (order_text,)
-        )
-
-        conn.commit()
-
-        conn.close()
-
-        print("Order Saved Successfully!")
-
-    else:
-
-        print("No items selected!")
-
-# view history
 def view_history():
+    rows = conn.execute("SELECT id, items, total FROM orders ORDER BY id DESC LIMIT 10").fetchall()
+    text = "\n\n".join(
+        f"Order {oid}: {items}" + (f"\nTotal: Rs. {total}" if total is not None else "")
+        for oid, items, total in rows
+    )
+    messagebox.showinfo("Last 10 Orders", text or "No orders yet.")
 
-    conn = sqlite3.connect("restaurant.db")
+tk.Button(root, text="Generate Bill", command=submit_order).grid(row=len(menu) + 1, column=0, pady=10)
+tk.Button(root, text="Order History", command=view_history).grid(row=len(menu) + 1, column=1, pady=10)
 
-    cur = conn.cursor()
-
-    cur.execute("SELECT * FROM orders")
-
-    data = cur.fetchall()
-
-    print("\n----- ORDER HISTORY -----")
-
-    for row in data:
-
-        print(row)
-
-    conn.close()
-
-# submit button
-submit_button = tk.Button(
-    root,
-    text="Submit Order",
-    command=submit_order
-)
-
-submit_button.pack(pady=10)
-
-# history button
-history_button = tk.Button(
-    root,
-    text="View Order History",
-    command=view_history
-)
-
-history_button.pack(pady=5)
-
-# run window
 root.mainloop()
+conn.close()
