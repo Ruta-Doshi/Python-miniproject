@@ -1,54 +1,21 @@
-from tkinter import *
+import os
 import subprocess
 import sys
+import tkinter as tk
 
-# open admin panel
-def open_admin():
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-    subprocess.Popen([sys.executable, "admin.py"])
+def open_panel(filename):
+    subprocess.Popen([sys.executable, os.path.join(BASE_DIR, filename)], cwd=BASE_DIR)
 
-# open order panel
-def open_order():
-
-    subprocess.Popen([sys.executable, "order.py"])
-
-# create main window
-root = Tk()
-
+root = tk.Tk()
 root.title("Restaurant Management System")
-
 root.geometry("400x300")
 
-# heading
-heading = Label(
-    root,
-    text="Restaurant Management System",
-    font=("Arial", 16)
-)
+tk.Label(root, text="Restaurant Management System", font=("Arial", 16)).pack(pady=20)
+tk.Button(root, text="Admin Panel", width=20, height=2,
+          command=lambda: open_panel("admin.py")).pack(pady=10)
+tk.Button(root, text="Order Panel", width=20, height=2,
+          command=lambda: open_panel("order.py")).pack(pady=10)
 
-heading.pack(pady=20)
-
-# admin button
-admin_button = Button(
-    root,
-    text="Admin Panel",
-    width=20,
-    height=2,
-    command=open_admin
-)
-
-admin_button.pack(pady=10)
-
-# order button
-order_button = Button(
-    root,
-    text="Order Panel",
-    width=20,
-    height=2,
-    command=open_order
-)
-
-order_button.pack(pady=10)
-
-# run main window
 root.mainloop()
