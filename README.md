@@ -32,5 +32,5 @@ To edit the menu from the terminal, run `python change.py`.
 
 On Windows, you can use `py` instead of `python`.
 
-## Developed by
-- Ruta Doshi
+## About
+Maintained by Ruta Doshi. Originally developed as a two-person college mini project.
